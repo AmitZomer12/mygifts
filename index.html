@@ -179,16 +179,36 @@ function cardS(c){
   return '<div class="gs'+(isDead(c)?' exp':'')+sc+'" data-id="'+c.id+'" onclick="co(this.dataset.id)"><div class="gsv">'+vis(c)+'</div><div class="gst"><span class="gsa" style="font-size:'+(fmt(c.amount).length>=9?10:fmt(c.amount).length>=7?11.5:13)+'px">'+fmt(c.amount)+'</span><span class="gse '+k+'">'+t+'</span></div></div>';
 }
 function calOk(c){const d=daysLeft(c);return c.amount>0&&d!==null&&d>=0&&d<=30}
-function calAdd(id){
-  const c=cards.find(x=>x.id===id);if(!c||!c.expiry)return;
+function calInfo(c){
   const P=n=>String(n).padStart(2,'0'),f=d=>d.getFullYear()+P(d.getMonth()+1)+P(d.getDate());
   const e=c.expiry.slice(0,10).split('-').map(Number),exp=new Date(e[0],e[1]-1,e[2]);
   let r=new Date(exp.getFullYear(),exp.getMonth(),exp.getDate()-7);const t=today();if(r<t)r=t;
   const end=new Date(r.getFullYear(),r.getMonth(),r.getDate()+1);
   const w=safeUrl(c.whereUrl)||brandWhere(c)||'';
-  const det='הכרטיס פג תוקף ב-'+fd(c.expiry)+'. יתרה: '+fmt(c.amount)+'.'+(w?' איפה לממש: '+w:'');
-  const u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('⏰ לממש: '+c.name+' ('+fmt(c.amount)+')')+'&dates='+f(r)+'/'+f(end)+'&details='+encodeURIComponent(det);
+  return {sd:f(r),ed:f(end),title:'⏰ לממש: '+c.name+' ('+fmt(c.amount)+')',det:'הכרטיס פג תוקף ב-'+fd(c.expiry)+'. יתרה: '+fmt(c.amount)+'.'+(w?' איפה לממש: '+w:'')};
+}
+function calGoogle(c){
+  const i=calInfo(c);
+  const u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(i.title)+'&dates='+i.sd+'/'+i.ed+'&details='+encodeURIComponent(i.det);
   if(!openU(u))toast('הדפדפן חסם את הפתיחה, הקישור הועתק. הדביקו אותו בלשונית חדשה.');
+}
+function calIcs(c){
+  const i=calInfo(c),X=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  const d=new Date(),P=n=>String(n).padStart(2,'0'),stamp=d.getUTCFullYear()+P(d.getUTCMonth()+1)+P(d.getUTCDate())+'T'+P(d.getUTCHours())+P(d.getUTCMinutes())+P(d.getUTCSeconds())+'Z';
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MyGifts//HE','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+c.id+'-'+i.sd+'@mygifts','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+i.sd,'DTEND;VALUE=DATE:'+i.ed,'SUMMARY:'+X(i.title),'DESCRIPTION:'+X(i.det),'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:'+X(i.title),'END:VALARM','END:VEVENT','END:VCALENDAR'];
+  const txt=L.join('\r\n')+'\r\n',ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  try{const a=document.createElement('a');
+    if(ios){a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt)}
+    else{a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'}));a.download='gift-reminder.ics'}
+    document.body.appendChild(a);a.click();a.remove();return true}catch(e){toast('לא הצלחתי ליצור קובץ יומן, נסו Google Calendar.');return false}
+}
+function calAdd(id){
+  const c=cards.find(x=>x.id===id);if(!c||!c.expiry)return;
+  if(typeof claude!=='undefined'){calGoogle(c);return}
+  $('bkBody').innerHTML='<h3 style="margin:0 0 8px">הוספה ליומן</h3><div class="meta">'+esc(c.name)+' · תזכורת שבוע לפני הפקיעה</div><div class="acts" style="justify-content:center;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><button class="s" id="calI">📱 יומן הטלפון (קובץ ICS)</button><button class="s" id="calG">🗓️ Google Calendar</button></div>';
+  $('calI').onclick=()=>{calIcs(c);$('bkdlg').close()};
+  $('calG').onclick=()=>{calGoogle(c);$('bkdlg').close()};
+  $('bkdlg').showModal();
 }
 function card(c){
   const d=daysLeft(c);let chip='';
