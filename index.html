@@ -184,12 +184,12 @@ function calInfo(c){
   const e=c.expiry.slice(0,10).split('-').map(Number),exp=new Date(e[0],e[1]-1,e[2]);
   const r=exp,end=new Date(exp.getFullYear(),exp.getMonth(),exp.getDate()+1);
   const w=safeUrl(c.whereUrl)||brandWhere(c)||'';
-  return {sd:f(r),ed:f(end),wk:(daysLeft(c)||0)>=7,title:'⏰ היום פג תוקף: '+c.name+' ('+fmt(c.amount)+')',det:'זה היום האחרון לממש את הכרטיס. יתרה: '+fmt(c.amount)+'.'+(w?' איפה לממש: '+w:'')};
+  return {sd:f(r),ed:f(end),wk:(daysLeft(c)||0)>=7,title:'⏰ היום פג תוקף כרטיס מתנה: '+c.name+' ('+fmt(c.amount)+')',det:'זה היום האחרון לממש את כרטיס המתנה. יתרה: '+fmt(c.amount)+'.'+(w?' איפה לממש: '+w:'')};
 }
 function calBuild(c){
   const i=calInfo(c),X=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
   const d=new Date(),P=n=>String(n).padStart(2,'0'),stamp=d.getUTCFullYear()+P(d.getUTCMonth()+1)+P(d.getUTCDate())+'T'+P(d.getUTCHours())+P(d.getUTCMinutes())+P(d.getUTCSeconds())+'Z';
-  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MyGifts//HE','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+c.id+'-'+i.sd+'@mygifts','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+i.sd,'DTEND;VALUE=DATE:'+i.ed,'SUMMARY:'+X(i.title),'DESCRIPTION:'+X(i.det),'BEGIN:VALARM',i.wk?'TRIGGER:-P6DT15H':'TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:'+X(i.wk?'בעוד שבוע פג תוקף: '+c.name+' ('+fmt(c.amount)+')':i.title),'END:VALARM','END:VEVENT','END:VCALENDAR'];
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MyGifts//HE','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+c.id+'-'+i.sd+'@mygifts','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+i.sd,'DTEND;VALUE=DATE:'+i.ed,'SUMMARY:'+X(i.title),'DESCRIPTION:'+X(i.det),'BEGIN:VALARM',i.wk?'TRIGGER:-P6DT15H':'TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:'+X(i.wk?'בעוד שבוע פג תוקף כרטיס מתנה: '+c.name+' ('+fmt(c.amount)+')':i.title),'END:VALARM','END:VEVENT','END:VCALENDAR'];
   return L.join('\r\n')+'\r\n';
 }
 function calAdd(id){
@@ -200,7 +200,7 @@ function calAdd(id){
   $('bkBody').innerHTML='<h3 style="margin:0 0 6px">הוספה ליומן</h3><div class="meta">'+esc(c.name)+'<br>האירוע ביום האחרון ('+fd(c.expiry)+'), עם התראה שבוע לפני.</div>'
    +'<div class="acts" style="justify-content:center;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><a id="calA" class="lnk" style="text-align:center;background:var(--accent);color:#fff" href="'+href+'"'+(ios?'':' download="gift-reminder.ics"')+'>📅 הוסף ליומן</a>'
    +(canShare?'<button class="s" id="calS">📤 שיתוף / שמירה בקובץ</button>':'')+'</div>'
-   +'<div class="meta" style="margin-top:8px">'+(ios?'אם נפתח חלון, לחצו "הוסף" בפינה. אם לא קרה כלום, נסו "שיתוף" ובחרו Calendar או "שמירה בקבצים", ואז פתחו את הקובץ.':'הקובץ יורד למכשיר. פתחו אותו כדי להוסיף ליומן.')+'</div><div class="meta" style="margin-top:6px;opacity:.6">גרסה 53 · '+(/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)?'דפדפן שאינו Safari: מומלץ להשתמש בשיתוף או לפתוח ב-Safari':'')+'</div>';
+   +'<div class="meta" style="margin-top:8px">'+(ios?'אם נפתח חלון, לחצו "הוסף" בפינה. אם לא קרה כלום, נסו "שיתוף" ובחרו Calendar או "שמירה בקבצים", ואז פתחו את הקובץ.':'הקובץ יורד למכשיר. פתחו אותו כדי להוסיף ליומן.')+'</div><div class="meta" style="margin-top:6px;opacity:.6">גרסה 54 · '+(/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)?'דפדפן שאינו Safari: מומלץ להשתמש בשיתוף או לפתוח ב-Safari':'')+'</div>';
   if(canShare){$('calS').onclick=()=>{try{navigator.share({files:[new File([txt],'gift-reminder.ics',{type:'text/calendar'})],title:i.title}).catch(()=>{})}catch(e){}}}
   $('bkdlg').showModal();
 }
