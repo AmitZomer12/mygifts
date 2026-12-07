@@ -92,11 +92,13 @@ dialog input,dialog textarea{width:100%;padding:10px;border-radius:10px;border:1
   <div class="tb"><input id="q" placeholder="📍 באיזו חנות אתם? (או חיפוש כרטיס)"><select id="srt"><option value="exp">לפי תוקף</option><option value="amt">לפי סכום</option><option value="name">לפי שם</option><option value="new">נוספו לאחרונה</option></select></div>
   <div id="cats" class="cats"></div>
   <div id="list"></div>
+  <div id="bk" style="text-align:center;padding:14px 0 100px;font-size:13px"><button class="ml" id="bkExp" style="background:none;border:0;font:inherit;cursor:pointer">⬇️ ייצוא כרטיסים</button> · <button class="ml" id="bkImp" style="background:none;border:0;font:inherit;cursor:pointer">⬆️ ייבוא כרטיסים</button></div>
 </div>
 <button id="vw" aria-label="החלפת תצוגה"></button>
 <button class="fab" id="add">＋ הוספת כרטיס</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<dialog id="bkdlg"><div id="bkBody"></div><div class="btns"><button id="bkClose">סגירה</button></div></dialog>
 <dialog id="codlg"><div id="coBody"></div><div class="btns"><button id="coClose">סגירה</button></div></dialog>
 <dialog id="cdlg"><h3 style="margin:0 0 8px">מחיקת כרטיס</h3><div id="cTxt" style="font-size:15px"></div><div class="btns"><button id="cNo">ביטול</button><button id="cYes" class="pri" style="background:var(--bad);border-color:var(--bad);color:#fff">כן, למחוק</button></div></dialog>
 
@@ -444,6 +446,40 @@ $('vw').onclick=()=>{cmp=!cmp;try{localStorage.setItem('gc_cmp',cmp?'1':'0')}cat
   el.onclick=start;$('ownEd').onclick=start;el.onblur=end;el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}};
   window._own={fromCloud:n=>{cur=n.slice(0,40);try{localStorage.setItem('gc_owner',cur)}catch(e){};show()},push:save};
 })();
+
+function bkMsg(t,bad){const e=$('bkMsg');if(e){e.textContent=t;e.style.color=bad?'var(--bad)':'var(--ok)'}}
+function bkExp(){
+  const j=JSON.stringify(cards);
+  $('bkBody').innerHTML='<h3 style="margin:0 0 8px">ייצוא כרטיסים</h3><div class="meta">הטקסט כולל קודים ו-PIN. העתיקו אותו, הדביקו ב"ייבוא" במקום השני, ואז מחקו אותו מכל מקום אחר.</div><textarea id="bkTxt" readonly style="width:100%;height:110px;direction:ltr;margin-top:8px"></textarea><div class="acts" style="justify-content:center"><button class="s" id="bkCp">📋 העתקה</button><button class="s" id="bkDl">⬇️ הורדת קובץ</button></div><div id="bkMsg" class="meta"></div>';
+  $('bkTxt').value=j;
+  $('bkCp').onclick=()=>{$('bkTxt').select();const ok=()=>bkMsg('הועתק ('+cards.length+' כרטיסים)');try{navigator.clipboard.writeText(j).then(ok,()=>fb(j,ok))}catch(e){fb(j,ok)}};
+  if(typeof claude!=='undefined')$('bkDl').style.display='none';
+  $('bkDl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='mygifts-backup.json';document.body.appendChild(a);a.click();a.remove();bkMsg('ההורדה התחילה. אם לא קרה כלום, השתמשו בהעתקה.')}catch(e){bkMsg('ההורדה לא זמינה כאן, השתמשו בהעתקה.',1)}};
+  $('bkdlg').showModal();
+}
+function bkImp(){
+  $('bkBody').innerHTML='<h3 style="margin:0 0 8px">ייבוא כרטיסים</h3><div class="meta">הדביקו כאן את הטקסט שיוצא, או בחרו קובץ גיבוי. כרטיסים קיימים לא יימחקו.</div><textarea id="bkTxt" placeholder="הדביקו כאן" style="width:100%;height:110px;direction:ltr;margin-top:8px"></textarea><input type="file" id="bkFile" accept=".json,application/json,text/plain" style="margin-top:6px"><div class="acts" style="justify-content:center"><button class="s" id="bkGo">ייבוא</button></div><div id="bkMsg" class="meta"></div>';
+  $('bkFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('bkTxt').value=String(r.result||'')};r.readAsText(f)};
+  $('bkGo').onclick=()=>{
+    let a;try{a=JSON.parse($('bkTxt').value.trim())}catch(e){bkMsg('הטקסט לא תקין',1);return}
+    if(!Array.isArray(a))a=[a];
+    let add=0,upd=0,skip=0;
+    a.forEach(x=>{
+      if(!x||typeof x!=='object'||!x.name){skip++;return}
+      const amt=Number(x.amount);if(!isFinite(amt)||amt<0){skip++;return}
+      const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      const c={id:String(x.id||nid).replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)||nid,name:String(x.name).slice(0,80),amount:amt,orig:isFinite(Number(x.orig))&&x.orig!==null?Number(x.orig):amt,expiry:/^\d{4}-\d{2}-\d{2}$/.test(String(x.expiry||''))?x.expiry:'',code:String(x.code||'').slice(0,100),pin:String(x.pin||'').slice(0,40),cat:CATS[x.cat]?x.cat:'',link:safeUrl(x.link),whereUrl:safeUrl(x.whereUrl),where:String(x.where||'').slice(0,100),note:String(x.note||'').slice(0,500),img:(typeof x.img==='string'&&x.img.indexOf('data:image/')===0&&x.img.length<400000)?x.img:'',fav:!!x.fav};
+      if(Array.isArray(x.hist))c.hist=x.hist.slice(-50).map(h=>{const o={d:String((h&&h.d)||'').slice(0,10),a:Number(h&&h.a)||0};if(h&&h.t)o.t=String(h.t).slice(0,40);return o});
+      if(Number(x.u))c.u=Number(x.u);
+      const i=cards.findIndex(o=>o.id===c.id);
+      if(i<0){cards.push(c);add++}else if((c.u||0)>(cards[i].u||0)){cards[i]=c;upd++}else skip++;
+    });
+    persist();render();
+    bkMsg('יובאו '+add+' כרטיסים, עודכנו '+upd+(skip?', דולגו '+skip:''));
+  };
+  $('bkdlg').showModal();
+}
+$('bkExp').onclick=bkExp;$('bkImp').onclick=bkImp;$('bkClose').onclick=()=>{$('bkBody').innerHTML='';$('bkdlg').close()};
 brandChips();render();initCloud();
 </script>
 </body>
