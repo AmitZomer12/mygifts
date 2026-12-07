@@ -178,18 +178,13 @@ function cardS(c){
   const sc=c.amount>0&&d!==null&&d>=0?(d<=7?' s-bad':d<=30?' s-warn':''):'';
   return '<div class="gs'+(isDead(c)?' exp':'')+sc+'" data-id="'+c.id+'" onclick="co(this.dataset.id)"><div class="gsv">'+vis(c)+'</div><div class="gst"><span class="gsa" style="font-size:'+(fmt(c.amount).length>=9?10:fmt(c.amount).length>=7?11.5:13)+'px">'+fmt(c.amount)+'</span><span class="gse '+k+'">'+t+'</span></div></div>';
 }
-function calOk(c){const d=daysLeft(c);return c.amount>0&&d!==null&&d>=0&&d<=30}
+function calOk(c){const d=daysLeft(c);return typeof claude==='undefined'&&c.amount>0&&d!==null&&d>=0&&d<=30}
 function calInfo(c){
   const P=n=>String(n).padStart(2,'0'),f=d=>d.getFullYear()+P(d.getMonth()+1)+P(d.getDate());
   const e=c.expiry.slice(0,10).split('-').map(Number),exp=new Date(e[0],e[1]-1,e[2]);
   const r=exp,end=new Date(exp.getFullYear(),exp.getMonth(),exp.getDate()+1);
   const w=safeUrl(c.whereUrl)||brandWhere(c)||'';
   return {sd:f(r),ed:f(end),wk:(daysLeft(c)||0)>=7,title:'⏰ היום פג תוקף: '+c.name+' ('+fmt(c.amount)+')',det:'זה היום האחרון לממש את הכרטיס. יתרה: '+fmt(c.amount)+'.'+(w?' איפה לממש: '+w:'')};
-}
-function calGoogle(c){
-  const i=calInfo(c);
-  const u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(i.title)+'&dates='+i.sd+'/'+i.ed+'&details='+encodeURIComponent(i.det);
-  if(!openU(u))toast('הדפדפן חסם את הפתיחה, הקישור הועתק. הדביקו אותו בלשונית חדשה.');
 }
 function calIcs(c){
   const i=calInfo(c),X=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
@@ -201,14 +196,7 @@ function calIcs(c){
     else{a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'}));a.download='gift-reminder.ics'}
     document.body.appendChild(a);a.click();a.remove();return true}catch(e){toast('לא הצלחתי ליצור קובץ יומן, נסו Google Calendar.');return false}
 }
-function calAdd(id){
-  const c=cards.find(x=>x.id===id);if(!c||!c.expiry)return;
-  if(typeof claude!=='undefined'){calGoogle(c);return}
-  $('bkBody').innerHTML='<h3 style="margin:0 0 8px">הוספה ליומן</h3><div class="meta">'+esc(c.name)+' · האירוע ביום האחרון, עם התראה שבוע לפני</div><div class="acts" style="justify-content:center;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><button class="s" id="calI">📱 יומן הטלפון (קובץ ICS)</button><button class="s" id="calG">🗓️ Google Calendar</button></div>';
-  $('calI').onclick=()=>{calIcs(c);$('bkdlg').close()};
-  $('calG').onclick=()=>{calGoogle(c);$('bkdlg').close()};
-  $('bkdlg').showModal();
-}
+function calAdd(id){const c=cards.find(x=>x.id===id);if(!c||!c.expiry)return;if(calIcs(c))toast('נוצר אירוע ליומן. אם נפתח חלון, לחצו "הוסף".')}
 function card(c){
   const d=daysLeft(c);let chip='';
   if(c.amount<=0)chip='<span class="chip bad">נוצל במלואו</span>';
