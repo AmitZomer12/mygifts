@@ -186,17 +186,24 @@ function calInfo(c){
   const w=safeUrl(c.whereUrl)||brandWhere(c)||'';
   return {sd:f(r),ed:f(end),wk:(daysLeft(c)||0)>=7,title:'⏰ היום פג תוקף: '+c.name+' ('+fmt(c.amount)+')',det:'זה היום האחרון לממש את הכרטיס. יתרה: '+fmt(c.amount)+'.'+(w?' איפה לממש: '+w:'')};
 }
-function calIcs(c){
-  const i=calInfo(c),X=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function calBuild(c){
+  const i=calInfo(c),X=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
   const d=new Date(),P=n=>String(n).padStart(2,'0'),stamp=d.getUTCFullYear()+P(d.getUTCMonth()+1)+P(d.getUTCDate())+'T'+P(d.getUTCHours())+P(d.getUTCMinutes())+P(d.getUTCSeconds())+'Z';
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MyGifts//HE','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+c.id+'-'+i.sd+'@mygifts','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+i.sd,'DTEND;VALUE=DATE:'+i.ed,'SUMMARY:'+X(i.title),'DESCRIPTION:'+X(i.det),'BEGIN:VALARM',i.wk?'TRIGGER:-P6DT15H':'TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:'+X(i.wk?'בעוד שבוע פג תוקף: '+c.name+' ('+fmt(c.amount)+')':i.title),'END:VALARM','END:VEVENT','END:VCALENDAR'];
-  const txt=L.join('\r\n')+'\r\n',ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  try{const a=document.createElement('a');
-    if(ios){a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt)}
-    else{a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar;charset=utf-8'}));a.download='gift-reminder.ics'}
-    document.body.appendChild(a);a.click();a.remove();return true}catch(e){toast('לא הצלחתי ליצור קובץ יומן, נסו Google Calendar.');return false}
+  return L.join('\r\n')+'\r\n';
 }
-function calAdd(id){const c=cards.find(x=>x.id===id);if(!c||!c.expiry)return;if(calIcs(c))toast('נוצר אירוע ליומן. אם נפתח חלון, לחצו "הוסף".')}
+function calAdd(id){
+  const c=cards.find(x=>x.id===id);if(!c||!c.expiry)return;
+  const txt=calBuild(c),i=calInfo(c),ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt);
+  let canShare=false;try{const f=new File([txt],'gift-reminder.ics',{type:'text/calendar'});canShare=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
+  $('bkBody').innerHTML='<h3 style="margin:0 0 6px">הוספה ליומן</h3><div class="meta">'+esc(c.name)+'<br>האירוע ביום האחרון ('+fd(c.expiry)+'), עם התראה שבוע לפני.</div>'
+   +'<div class="acts" style="justify-content:center;flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><a id="calA" class="lnk" style="text-align:center;background:var(--accent);color:#fff" href="'+href+'"'+(ios?'':' download="gift-reminder.ics"')+'>📅 הוסף ליומן</a>'
+   +(canShare?'<button class="s" id="calS">📤 שיתוף / שמירה בקובץ</button>':'')+'</div>'
+   +'<div class="meta" style="margin-top:8px">'+(ios?'אם נפתח חלון, לחצו "הוסף" בפינה. אם לא קרה כלום, נסו "שיתוף" ובחרו Calendar או "שמירה בקבצים", ואז פתחו את הקובץ.':'הקובץ יורד למכשיר. פתחו אותו כדי להוסיף ליומן.')+'</div>';
+  if(canShare){$('calS').onclick=()=>{try{navigator.share({files:[new File([txt],'gift-reminder.ics',{type:'text/calendar'})],title:i.title}).catch(()=>{})}catch(e){}}}
+  $('bkdlg').showModal();
+}
 function card(c){
   const d=daysLeft(c);let chip='';
   if(c.amount<=0)chip='<span class="chip bad">נוצל במלואו</span>';
